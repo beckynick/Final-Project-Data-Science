@@ -1,0 +1,7 @@
+K,Method,Silhouette,Davies_Bouldin,ARI_vs_KM48,Cluster_Sizes
+3,K-Means (48 features),0.1507,1.8308,1.0,"[168, 157, 59]"
+3,"K-Means (38 features, 00-05h binned)",0.2215,1.542,0.5057,"[204, 113, 67]"
+3,Ward Hierarchical (48 features),0.136,1.9967,0.4639,"[202, 99, 83]"
+4,K-Means (48 features),0.1236,1.9581,1.0,"[140, 105, 101, 38]"
+4,"K-Means (38 features, 00-05h binned)",0.1515,1.7348,0.503,"[158, 103, 74, 49]"
+4,Ward Hierarchical (48 features),0.1405,1.9965,0.3708,"[202, 99, 65, 18]"
