@@ -1,0 +1,13 @@
+# Downloaded and generated datasets
+/datas/*
+!/datas/README.md
+
+# CSV outputs produced by the current notebook
+**/outputs/velov_data_preparation/**/*.csv
+
+# Original dataset archive
+/VELO-LYON*.zip
+
+# Temporary Python and Jupyter files
+__pycache__/
+.ipynb_checkpoints/
