@@ -1,341 +1,167 @@
 # Vélo’v Station Usage Patterns in Lyon
 
-## Data preparation, quality assessment and temporal feature engineering
+Data Science: Principles and Applications — ENTPE, 2026–2027
 
-This university Data Science project investigates how Vélo’v stations in Lyon differ in their usage over time and in the direction of recorded trips.
+Rebeca Nicolle da Silva, Yasmin Matos de Castro, Daniel Ferreira Vanderlei and Martina Barcovich.
 
-> Can we identify distinct and interpretable patterns of Vélo’v station usage in Lyon and relate them to temporal and directional demand?
+Our project investigates how Vélo’v stations differ in their usage throughout the day and week, and whether these differences can be related to directional demand and geographical context. We use 2019 as the main study period and 2020 for supplementary comparisons.
 
-This README documents the preparation of the source data and the exploratory analysis used to construct station features. It explains how to reproduce these stages, where the generated files are stored, and how to interpret the resulting tables. Documentation of subsequent modeling stages belongs in their corresponding project sections.
-
-The primary analysis period is **2019**. The **2020** data are processed separately for supplementary comparisons because both station coverage and recorded activity differ between years.
-
-## Contents
-
-- [Repository organization](#repository-organization)
-- [Environment and execution](#environment-and-execution)
-- [Source data and version control](#source-data-and-version-control)
-- [Manual download fallback](#manual-download-fallback)
-- [Data preparation and quality assessment](#data-preparation-and-quality-assessment)
-- [Station coverage and inclusion recommendations](#station-coverage-and-inclusion-recommendations)
-- [Exploratory data analysis](#exploratory-data-analysis)
-- [Temporal feature engineering](#temporal-feature-engineering)
-- [Generated files](#generated-files)
-- [Reference results and verification](#reference-results-and-verification)
-- [Troubleshooting](#troubleshooting)
-- [Interpretation limits](#interpretation-limits)
-
-## Repository organization
-
-Open the repository root in VS Code. Keep the supplied modules in the folder named **`scr`**, which is the package name used by the current notebook imports.
-
-| Path | Purpose |
-| --- | --- |
-| `notebook/Data_science_project.ipynb` | Main notebook with methodological explanations, figures and calls to the reusable modules. |
-| `scr/__init__.py` | Defines the Python package. |
-| `scr/velov_data.py` | Project paths, versioned archive download, checksum verification, station-reference loading and CSV I/O. |
-| `scr/velov_quality.py` | Station-key normalization, time checks, quality flags and endpoint eligibility rules. |
-| `scr/velov_preparation.py` | Quarterly processing, annual integration, coverage assessment, analytical exports and methodology documentation. |
-| `scr/velov_features.py` | Compact temporal aggregates, exposure proxies, feature matrices and alternative hourly representations. |
-| `scr/velov_plots.py` | The original Q1 figures and the exploratory figures used to interpret temporal and directional patterns. |
-| `datas/raw/` | Local copy of the original Release archive. |
-| `datas/01_prepared/` | Cleaned quarterly trips, station/date/hour counts and quality reports. |
-| `datas/02_features/` | Compact count tables, temporal features, metadata and feature diagnostics. |
-| `datas/02_features/figures/` | Exploratory figures saved during execution. |
-| `.gitignore` | Rules controlling which locally generated files enter Git commits. |
-
-The notebook creates the data directories automatically. Paths are resolved from the project root, so execution does not depend on a specific user's desktop or home directory.
-
-### Local data and Git
-
-The supplied ignore rules exclude the contents of `datas/`, with an exception for a possible `datas/README.md`. This covers the downloaded archive and the outputs of both stages. The notebook, Python modules and this README can be committed to the repository.
-
-Generated files remain available locally for later stages. Another user can regenerate them from the same Release and code. Ignore rules apply to untracked files. Files already tracked by Git require a separate untracking operation if they should become local-only files.
-
-## Environment and execution
-
-Use a **Python 3.11 or newer** notebook kernel. The environment used for the reference execution had the following package versions.
-
-| Package | Reference version | Role in the shared environment |
-| --- | --- | --- |
-| NumPy | `2.3.5` | Numerical arrays and feature calculations. |
-| pandas | `2.2.3` | Loading, cleaning, grouping and exporting tables. |
-| Matplotlib | `3.10.8` | Figures. |
-| Seaborn | `0.13.2` | Statistical plots and heatmaps. |
-| SciPy | `1.17.0` | Distances and rank-correlation diagnostics. |
-| scikit-learn | `1.8.0` | Dependency of the shared project environment. |
-
-The first cell checks the required packages and installs missing ones into the selected kernel using the reference versions. It retains packages that are already installed and displays their versions. For closer numerical reproduction, use an environment matching the reference table. A Python notebook kernel also requires `ipykernel`.
-
-### Execution in VS Code
-
-1. Clone the repository or download and extract its source archive.
-2. Open the repository root folder in VS Code.
-3. Open `notebook/Data_science_project.ipynb`.
-4. Select the intended Python environment using **Select Kernel**. Install the Python/Jupyter extensions and kernel support if VS Code requests them.
-5. Restart the kernel to begin with a clean session.
-6. Execute the cells in order. To reproduce the scope of this README, run through the final feature-export checks at the end of **Exploratory Data Analysis and Feature Engineering**.
-7. Save the notebook to retain its displayed results.
-
-A full first preparation processes more than 15 million records and writes over 2 GB of output. Execution time depends on internet speed, memory and disk performance. The pipeline processes one quarter at a time and reads large hourly tables in chunks when constructing compact feature inputs.
-
-### Repeated executions
-
-The archive is reused after its checksum has been verified. Prepared outputs are reused when the source checksum, processing settings, module code, recorded NumPy/pandas versions and output checksums match the saved receipt. The compact feature-input tables have a separate receipt.
-
-Set `FORCE_PREPARATION = True` in the setup cell to request a full preparation rebuild. Under normal use, leave it as `False`. Changes to relevant inputs or processing rules invalidate the preparation cache. Small feature exports and figures are recreated by their notebook cells.
-
-## Source data and version control
-
-The fixed input archive is attached to the repository's **`data-v1` Release**. The ZIP is approximately **200 MB**, or **191 MiB**.
-
-- [Release page](https://github.com/beckynick/Final-Project-Data-Science/releases/tag/data-v1)
-- [Download VELO-LYON.zip](https://github.com/beckynick/Final-Project-Data-Science/releases/download/data-v1/VELO-LYON.zip)
-
-The expected SHA-256 is pinned in `scr/velov_data.py`.
+## Repository structure
 
 ```text
-398597c739bc27d222d957891f30b57fd05b9b6d482ad3cde945428757c50d23
+notebook/Data_science_project.ipynb  # Main analysis
+scr/
+    __init__.py
+    velov_data.py                    # Data download and loading
+    velov_quality.py                 # Quality checks
+    velov_preparation.py             # Cleaning and aggregation
+    velov_features.py                # Temporal features
+    velov_plots.py                   # Exploratory plots
+datas/                               # Generated locally
+    raw/
+    01_prepared/
+    02_features/
+outputs/velov_clustering/            # Clustering and validation results
 ```
 
-The archive contains eight quarterly trip CSVs covering Q1–Q4 of 2019 and 2020, plus `pvo_patrimoine_voirie.pvostationvelov.json`, the station GeoJSON reference. The workflow reads the quarterly files directly from the ZIP and stores the original archive intact at `datas/raw/VELO-LYON.zip`.
+Keep the `scr` directory name unchanged, as the notebook imports its modules directly.
 
-The trip CSVs use a **semicolon delimiter** and **`latin1` encoding**. Prepared CSVs use **UTF-8**, a comma delimiter and ISO-formatted timestamps.
+## Running the project
 
-### Original trip schema
+1. Clone or download the [repository](https://github.com/beckynick/Final-Project-Data-Science) and open its root folder in VS Code.
+2. Open `notebook/Data_science_project.ipynb` and select a compatible Python kernel (Python 3.12 or 3.13 is a practical choice).
+3. Run the notebook from top to bottom: setup, preparation, exploratory analysis, feature engineering, clustering, spatial analysis and temporal stability.
+4. Save the notebook with its outputs.
 
-| Source column | Meaning | Analytical type |
-| --- | --- | --- |
-| `Code borne sortie` | Departure station identifier. | Categorical identifier, handled as a string. |
-| `Borne sortie` | Departure station label. | String. |
-| `Date sortie CNIL (sans secondes)` | Recorded departure date and time. | Datetime with minute precision and no UTC offset. |
-| `Code borne retour` | Return station identifier. | Categorical identifier, handled as a string. |
-| `retour` | Return station label. | String. |
-| `Date retour CNIL (sans secondes)` | Recorded return date and time. | Datetime with minute precision and no UTC offset. |
+The setup cell installs missing packages using the reference versions below. Install `ipykernel` if required by the notebook environment. Folium is needed for the interactive map and can be installed with `%pip install folium` in a notebook cell.
 
-The station reference uses `properties.idstation` as its key. Point coordinates are ordered as longitude and latitude. Its snapshot date and historical station opening intervals are unknown.
-
-## Manual download fallback
-
-If the automatic download in the first cell fails, the same source data can be obtained manually.
-
-1. Interrupt the running cell before moving files.
-2. Download **`VELO-LYON.zip`** from the `data-v1` Release linked above.
-3. Keep the archive as a ZIP and place it at **`datas/raw/VELO-LYON.zip`**, relative to the repository root.
-4. Remove any remaining `VELO-LYON.zip.part` temporary file after the interrupted execution has stopped.
-5. Rerun the first cell.
-
-The notebook checks the local file against the pinned SHA-256 and validates the expected archive members. A valid local copy produces the message `Using the verified local copy of Release data-v1.` and is reused.
-
-The current downloader prints its completion status without a continuous progress bar. The first cell can also spend time installing missing dependencies. If a local archive fails its checksum check, download the exact Release asset again. Archives recompressed or obtained from another version can have a different checksum.
-
-## Data preparation and quality assessment
-
-### Audit before aggregation
-
-Each quarterly file is examined for schema consistency, record count, missing fields, timestamp range, calendar coverage, station-key validity, station-label inconsistencies and correspondence with the GeoJSON. The audit also identifies exact six-field repetitions, zero or negative timestamp differences, long recorded durations and trips that start and end at the same station.
-
-All **15,586,007 source records** remain in the eight prepared trip CSVs. A `source_row` field identifies the original 1-based data-row number. Together with the source partition and source manifest, it allows a prepared record to be traced to its input file.
-
-### Standardization and processing decisions
-
-| Condition | Processing decision |
+| Package | Reference version |
 | --- | --- |
-| Numeric station ID formatting | Strip external whitespace and leading zeros from positive integer codes. Preserve unusable source values in the review export. |
-| Missing return station ID | Keep the trip row. Count its departure if eligible and leave its return station unassigned. |
-| Repeated six-field records | Flag and retain them because the source provides minute precision and no unique trip ID. |
-| Zero-minute or long recorded duration | Retain and flag where applicable. The duration histogram limits its plotting range only. |
-| Same-station departure and return | Retain both endpoints. |
-| Station ID absent from the reference | Retain the numeric code in counts and flag it for geographic review. |
-| Operational station label | Retain the row and all-valid endpoint counts. Exclude the corresponding endpoint from public-use counts when its label contains `TEST`, `DEMO`, `DÉMO`, `ATELIER`, `DEPOT` or `DÉPÔT`. |
-| Negative recorded duration | Assess compatibility with the repeated local hour under the documented Europe/Paris assumption. Preserve the clock readings and wall-clock difference. |
+| NumPy | 2.3.5 |
+| pandas | 2.2.3 |
+| Matplotlib | 3.10.8 |
+| Seaborn | 0.13.2 |
+| SciPy | 1.17.0 |
+| scikit-learn | 1.8.0 |
+| Folium | Not pinned |
 
-Quality issues are independent and can overlap. The endpoint reconciliation table applies exclusion reasons sequentially, so its totals can be added without double counting.
+The first run processes over 15 million records and generates over 2 GB of prepared data. Subsequent runs reuse verified cached files. Leave `FORCE_PREPARATION = False` unless a full rebuild is needed.
 
-### Local time and daylight saving
+### Data download
 
-The source timestamps contain no UTC offsets. The pipeline assumes **Europe/Paris** when identifying ambiguous or nonexistent local hours, while preserving the original naive timestamps.
+The notebook downloads [VELO-LYON.zip](https://github.com/beckynick/Final-Project-Data-Science/releases/download/data-v1/VELO-LYON.zip) from the repository's [data-v1 Release](https://github.com/beckynick/Final-Project-Data-Science/releases/tag/data-v1). The archive contains eight quarterly trip CSVs (2019–2020) and the station GeoJSON.
 
-The reference audit found **110 negative wall-clock durations**. All were compatible with the autumn clock rollback. These records remain eligible for local-hour counts when their endpoints meet the other rules. The pipeline does not assign an inferred UTC fold or a corrected elapsed duration.
+If the automatic download fails, download the ZIP manually, place it in `datas/raw/VELO-LYON.zip` without extracting it, and rerun the setup cell. Remove an incomplete `.part` file only after stopping the download. The archive is verified against the SHA-256 stored in `scr/velov_data.py`.
 
-Hourly tables contain 24 wall-clock bins per date. Under the local-time assumption, the spring skipped hour has zero occurrences and the autumn repeated hour has two. Both occurrences of the repeated hour share one recorded-hour bin.
+## Methodology
 
-### Integration by event time
+### 1. Data preparation
 
-The eight cleaned trip files retain their source-quarter partitions. Annual station tables count each endpoint in its own event year. For example, a departure in December 2019 and a return in January 2020 contribute to different annual event tables.
+The original CSV files use semicolon separators and `latin1` encoding. Each trip contains departure and return station IDs, station names and timestamps. Station IDs are standardized and matched to `properties.idstation` in the GeoJSON.
 
-The departure ranges are checked for overlaps and missing calendar dates. Returns after 2020 are documented separately. Trips starting before 2019 are unavailable, so some returns near the beginning of 2019 cannot be recovered from the supplied files.
+We check missing values, station identifiers, timestamp consistency, repeated records and temporal coverage. All original trip rows are retained; potentially problematic records are flagged rather than automatically removed. Operational endpoints (test, depot and workshop stations, for example) are excluded from public-use counts. Negative wall-clock durations are examined in relation to daylight saving time without inventing corrected trip durations.
 
-## Station coverage and inclusion recommendations
-
-The station summary reports first and last observed dates, dates with recorded activity, departure-day counts and the fraction of calendar dates with observed station events. These are **observation measures** and provisional exposure proxies. They do not establish verified station uptime.
-
-The default recommendation for station-level temporal features requires all of the following.
-
-- A station ID matched to the GeoJSON.
-- No operational source label for that station in the source year.
-- At least **100 eligible departures**.
-- Departures on at least **30 distinct dates**.
-- At least **10 weekday dates** and **4 weekend dates** with eligible departures.
-
-The thresholds are passed as `min_departures`, `min_departure_days`, `min_weekday_days` and `min_weekend_days` in the notebook call to `prepare_dataset`. Regenerate the feature tables after changing them. These editable thresholds provide a minimum-information rule. Every station remains in the prepared exports, with its recommendation and review reasons. A sensitivity table compares 50/100/200 departures and 14/30/60 departure dates while keeping the day-type thresholds fixed.
-
-The recommendation can set aside legitimate newly observed, low-volume or weekday-only stations. Its effect should therefore be considered when interpreting the resulting station set.
-
-### Meaning of counts and zeroes
-
-- `departures` and `arrivals` count endpoints meeting the public-use eligibility rules.
-- `departures_all_valid` and `arrivals_all_valid` count endpoints with numeric station IDs and parseable timestamps, including operational endpoints.
-- `station_observed_on_date` indicates a date with at least one valid event for the station.
-- `within_observed_span` indicates dates between the first and last valid observed events in that year.
-- `system_has_departure_records_on_date` indicates network-wide departure records on that date.
-- `clock_hour_occurrences_if_local_time` records 0, 1 or 2 occurrences under the local-time assumption.
-
-An exported zero means zero recorded eligible events in that bin. It does not prove that the station was open or that the data feed was complete. Weekdays mean Monday–Friday and include public holidays that fall on those dates. Weekends mean Saturday–Sunday.
-
-## Exploratory data analysis
-
-The notebook retains the initial Q1 2019 figures showing departures by hour, the duration histogram for recorded durations greater than zero and up to 60 minutes, and the ten stations with the most departures.
-
-The subsequent exploration uses the prepared annual tables to examine the following aspects.
-
-| Analysis | Purpose |
-| --- | --- |
-| Weekday and weekend hourly averages | Account for unequal numbers of weekday and weekend calendar dates. |
-| Hourly shares within each day type | Compare the shape of demand independently of overall volume. |
-| Named-weekday averages | Identify differences across Monday–Sunday. |
-| Monthly mean departures per calendar day | Account for unequal month lengths when comparing seasonality and years. |
-| Selected station profiles and heatmaps | Show station-specific timing differences. |
-| Hourly arrivals minus departures | Describe directional imbalances at selected stations. |
-| Unusual-profile review | Flag high night shares, large volumes and profiles far from the network shape for interpretation. |
-
-Network totals use all eligible public-use station records. The inclusion recommendation defines the station set for feature engineering. Descriptive outlier flags do not automatically remove additional stations.
-
-Peaks may suggest hypotheses about commuting or other activities. The trip export does not identify the purpose of individual journeys.
-
-## Temporal feature engineering
-
-### Main 48-variable representation
-
-Each recommended station receives **24 weekday features** and **24 weekend features**, named `wd_h00`–`wd_h23` and `we_h00`–`we_h23`.
-
-Let $c_{s,t,h}$ be the eligible departure count for station $s$, day type $t$ and hour $h$. Let $n_{s,t}$ be the number of eligible observed-span dates of that day type. The hourly average and normalized share are
-
-$$
-a_{s,t,h}=\frac{c_{s,t,h}}{n_{s,t}},
-\qquad
-p_{s,t,h}=\frac{a_{s,t,h}}{\sum_{j=0}^{23} a_{s,t,j}}.
-$$
-
-Because the exposure denominator is constant across the 24 hours of a station/day-type block, the same shares can be calculated directly from that block's counts.
-
-The **24 weekday shares sum to 1** and the **24 weekend shares sum to 1**. The complete vector therefore sums to 2. This gives the two day types equal weight in the representation. It is a within-station, within-day-type L1 normalization.
-
-The station ID remains an identifier. Names, coordinates, volume, exposure proxies and directional indicators are exported separately as metadata. The matrices contain one row per recommended station and 48 numeric feature columns, plus the ID column.
-
-### Alternative hourly representations
-
-| Representation | Variables | Definition |
-| --- | --- | --- |
-| Full hourly profile | 48 | Separate values for all 24 hours of each day type. |
-| Overnight grouping | 38 | Aggregate 00:00–05:59 and retain separate hours 06–23 for each day type. |
-| Selected grouping | 28 | Group overnight and selected daytime/evening pairs while retaining individual peak-period hours. |
-| Peaks plus off-peak | 18 | Retain hours 06–09 and 16–19 individually and aggregate the remaining hours into one bin per day type. |
-| Peak-only profile | 16 | Retain hours 06–09 and 16–19 and renormalize within the retained subset. |
-
-The comparison measures pairwise-distance Spearman correlation, top-five nearest-station overlap, and reconstruction error for representations retaining the full day. Peak-only profiles additionally report the omitted full-day share. A within-station/day-type z-score representation is examined as a normalization diagnostic.
-
-The feature-engineering stage exports the **48-variable representation as its main matrix** and provides the grouped alternatives for subsequent comparison. Peak-only profiles describe the selected hours after renormalization, so their values need to be interpreted with the discarded share in mind.
-
-## Generated files
-
-### Preparation outputs
-
-All paths in this table are relative to `datas/01_prepared/`.
-
-| File or folder | Contents |
-| --- | --- |
-| `clean_quarters/clean_trips_2019_Q1.csv` through `clean_trips_2020_Q4.csv` | Eight standardized trip partitions with provenance, quality flags and endpoint eligibility indicators. |
-| `station_hourly_counts.csv` | Dense station/hour recorded counts for event year 2019. |
-| `station_daily_counts.csv` | Station/date counts for 2019. |
-| `station_summary.csv` | Station totals, reference matching, coverage and inclusion recommendations for 2019. |
-| `station_hourly_counts_2020.csv`, `station_daily_counts_2020.csv`, `station_summary_2020.csv` | Corresponding supplementary event-year tables. |
-| `station_reference.csv` | Prepared station-reference attributes and coordinates. |
-| `data_dictionary.csv` | Definitions of the prepared columns. |
-| `Data_Quality_and_Methodology.md` | Measured audit findings, processing decisions, reproduction guidance and limitations. |
-| `preparation_receipt.json` | Source/rule fingerprints and output checksums used for cache verification. |
-| `quality/` | Detailed audit and traceability tables. |
-
-The `quality/` folder includes the file audit, missing-value counts, issue counts, station-label inventory, unmatched labels, inclusion recommendations, threshold sensitivity, quarter-boundary checks, source manifests, endpoint reconciliation, export reconciliation and out-of-year events. `quality_flag_dictionary.csv` explains the integer bit mask. A condition can be inspected with `(quality_flags & bit) != 0`.
-
-### Feature-engineering outputs
-
-All paths below are relative to `datas/02_features/`. Files with a year suffix are created separately for 2019 and 2020 where indicated.
-
-| File | Contents |
-| --- | --- |
-| `station_summary_2019.csv`, `station_summary_2020.csv` | Annual station summaries used by the exploratory stage. |
-| `station_daily_2019.csv`, `station_daily_2020.csv` | Daily recorded counts and coverage flags. |
-| `station_hourly_aggregate_2019.csv`, `station_hourly_aggregate_2020.csv` | Station/day-type/hour totals. |
-| `station_weekday_hourly_2019.csv`, `station_weekday_hourly_2020.csv` | Station/named-weekday/hour totals. |
-| `station_monthly_hourly_2019.csv`, `station_monthly_hourly_2020.csv` | Station/month/day-type/hour totals. |
-| `station_exposure_2019.csv`, `station_exposure_2020.csv` | Weekday and weekend date counts within the observed-span proxy. |
-| `station_features.csv` | Main 2019 matrix with a station ID and 48 hourly shares. |
-| `station_features_2020_supplement.csv` | Corresponding supplementary 2020 matrix. |
-| `station_features_38_night_00_05.csv` | The 38-variable 2019 alternative. |
-| `station_features_28_selected.csv` | The 28-variable 2019 alternative. |
-| `station_features_18_peak_plus_offpeak.csv` | The 18-variable 2019 alternative. |
-| `station_features_16_peak_only.csv` | The 16-variable, renormalized peak-only 2019 alternative. |
-| `station_feature_metadata_2019.csv`, `station_feature_metadata_2020.csv` | Station context, coverage, intensity and directional indicators. |
-| `station_outlier_review_2019.csv` | Descriptive unusual-station flags. |
-| `binning_comparison_2019.csv` | Diagnostics comparing alternative hourly representations. |
-| `execution_environment.csv` | Reference and actual package versions displayed during execution. |
-| `compact_inputs_receipt.json` | Input fingerprints and checksums for the compact count tables. |
-| `figures/` | Saved exploratory figures. |
-
-These files connect the notebook stages. Their locations and column meanings should remain documented if the project structure changes.
-
-## Reference results and verification
-
-The results below were obtained with the pinned Release and default preparation settings.
+Departures and arrivals are counted independently in their respective event years. The resulting station, daily and hourly tables distinguish 2019 from 2020. A station is selected for annual temporal profiling if it matches the geographic reference, has no operational label and records at least 100 departures on at least 30 dates, including 10 weekday and four weekend dates.
 
 | Measure | 2019 | 2020 |
 | --- | ---: | ---: |
-| Input trip records | 8,448,330 | 7,137,677 |
-| Retained trip records | 8,448,330 | 7,137,677 |
-| Deleted trip records | 0 | 0 |
-| Calendar dates with departure records | 365 | 366 |
-| Observed station IDs in annual tables | 409 | 431 |
-| Observed IDs matched to the GeoJSON | 400 | 424 |
-| Recommended stations for temporal features | 384 | 424 |
-| Eligible departure events | 8,414,301 | 7,121,723 |
-| Eligible arrival events in the event year | 8,398,830 | 7,116,083 |
-| Main feature-matrix rows | 384 | 424 |
-| Numeric columns per main feature matrix | 48 | 48 |
+| Trip records | 8,448,330 | 7,137,677 |
+| Observed station IDs | 409 | 431 |
+| Stations selected for profiling | 384 | 424 |
+| Eligible departures | 8,414,301 | 7,121,723 |
+| Eligible arrivals | 8,398,830 | 7,116,083 |
 
-Across both years, **20,664 records have a missing return station ID**, and **293,721 exact repeated rows occur after the first record in their six-field groups**. Those trip rows remain exported. All **110 negative wall-clock durations** are compatible with the documented autumn rollback assessment.
+### 2. Exploratory analysis and feature engineering
 
-Departure and arrival totals need to be interpreted alongside missing return IDs, endpoint exclusions and year-boundary effects. The early Q1 departure-cohort return table has a different scope from these final calendar-year event tables.
+We compare hourly, weekly and monthly activity, weekday and weekend profiles, station-level heatmaps and arrival–departure balances. Absolute trip volume is kept separate from temporal shape.
 
-The preparation verifies that eligible source events reconcile with annual counts and recorded spillovers. Hourly totals reconcile with daily and station totals. Feature checks verify unique station IDs, aligned alternatives, finite nonnegative main shares and separate weekday/weekend sums of 1. The reference run also reproduced the supplied compact tables and feature exports after modularization.
+The initial feature matrix contains 48 departure shares per station: 24 for weekdays (Monday–Friday) and 24 for weekends. Each block is L1-normalized separately so that it sums to one. This makes it possible to compare stations with different volumes and gives both day types equal total weight.
+
+We also test alternative representations with 38, 28, 18 and 16 features. Distance rank correlation and nearest-neighbour overlap are used to assess how well they preserve the original station relationships. The 38-feature representation combines hours 00:00–05:59 into one overnight bin per day type and retains the remaining hours individually.
+
+### 3. Clustering and model selection
+
+K-Means is first tested for K = 2 to 7 on the 48-feature matrix using L1 shares, L2 row normalization and column-wise standardization. We compare inertia, Silhouette Score, Davies–Bouldin Index and cluster sizes.
+
+For K = 3 and K = 4, we also compare the 38-feature representation with the 48-feature baseline and Ward hierarchical clustering. ARI is used to compare partitions and assess sensitivity to the removal of five extreme profiles in the 48-feature representation.
+
+The final model is K-Means with three clusters and 38 L1-normalized features:
+
+```python
+KMeans(n_clusters=3, init="k-means++", n_init=50, random_state=42)
+```
+
+| Model (K = 3) | Features | Silhouette | Davies–Bouldin |
+| --- | ---: | ---: | ---: |
+| K-Means (L1) | 48 | 0.1507 | 1.8308 |
+| K-Means (overnight grouped) | 38 | 0.2215 | 1.5420 |
+| Ward | 48 | 0.1360 | 1.9967 |
+
+Although K = 2 on the original L1 matrix achieves a higher Silhouette (0.2625), three groups provide a more informative typology. The selected model is a compromise between internal metrics and interpretability.
+
+Final cluster IDs are ordered by decreasing weekday morning departure share. The notebook plots the original 24-hour profiles, identifies representative and boundary stations, and exports station-level assignments and diagnostics. Coordinates, trip volumes and arrivals are used for interpretation, not as clustering features.
+
+| Cluster | Stations | Median annual departures | Mean annual net arrivals |
+| --- | ---: | ---: | ---: |
+| 0 — Morning-Origin Commuter | 204 | 12,074 | -679.9 |
+| 1 — Central Mixed-Use & Nightlife | 113 | 27,304 | +636.0 |
+| 2 — Evening-Peak Employment & Campus | 67 | 14,008 | +766.1 |
+
+### 4. Spatial analysis
+
+The final assignments are mapped using station coordinates and Folium. The map uses the French IGN Plan IGN V2 basemap through the Géoplateforme WMTS service, with blue, green and red markers for clusters 0, 1 and 2 respectively. Station names appear in tooltips and each cluster can be displayed separately.
+
+Open `outputs/velov_clustering/lyon_clusters_IGN.html` in a browser to explore the map. The IGN configuration in the notebook does not require a personal API key, but the live basemap requires internet access.
+
+Cluster 0 is broadly distributed across the urban area, Cluster 1 is concentrated in central Lyon, and Cluster 2 includes concentrations near Part-Dieu, La Doua and Gerland. These are descriptive geographical associations rather than proven land-use relationships.
+
+### 5. Temporal stability
+
+Using `station_monthly_hourly_2019.csv`, we reconstruct the same 38 normalized departure features for each quarter. Only stations from the annual sample with at least 100 departures per day type in every quarter are retained. The same station IDs and feature order are used across all four periods.
+
+K-Means is fitted independently to each quarter using the final model settings. The six pairwise comparisons are evaluated using the Adjusted Rand Index (ARI), which measures partition agreement independently of cluster label numbering.
+
+| Comparison | ARI |
+| --- | ---: |
+| Q1–Q2 | 0.597 |
+| Q1–Q3 | 0.686 |
+| Q1–Q4 | 0.525 |
+| Q2–Q3 | 0.551 |
+| Q2–Q4 | 0.434 |
+| Q3–Q4 | 0.456 |
+
+The mean ARI is approximately 0.542, indicating moderate temporal agreement. Q4 is less consistent with the other quarters. The number of comparable stations is printed by the notebook (`len(common_stations)`); it is not necessarily 384. The results are presented as an ARI heatmap.
+
+## Main generated files
+
+| Directory | Files |
+| --- | --- |
+| `datas/raw/` | `VELO-LYON.zip` |
+| `datas/01_prepared/` | `clean_quarters/`, `station_hourly_counts.csv`, `station_daily_counts.csv`, `station_summary.csv`, corresponding 2020 tables, `station_reference.csv`, `data_dictionary.csv`, `Data_Quality_and_Methodology.md`, quality reports and preparation receipt |
+| `datas/02_features/` | Annual summaries, daily counts, hourly/day-type, weekday-hourly and monthly-hourly aggregates, station exposure tables, `station_features.csv`, `station_features_2020_supplement.csv`, alternative feature matrices, metadata, outlier and binning diagnostics, environment and cache receipts, `figures/` |
+| `outputs/velov_clustering/` | `kmeans_scaling_k_sweep.csv`, `model_alternatives_comparison.csv`, `station_clusters.csv`, `lyon_clusters_IGN.html`, `temporal_stability.csv`, `temporal_stability.png` |
+
+The final 38-feature matrix is also available as `datas/02_features/station_features_38_night_00_05.csv`. Optional plotting cells may generate `cluster_spatial_distribution.png` and `temporal_stability_bars.png`.
+
+The large data files are generated locally and excluded by the supplied `datas/` ignore rules. Check `.gitignore` before committing other generated outputs. The notebook and reusable Python modules should remain in the repository.
+
+## Interpretation and limitations
+
+The three groups provide a useful starting point for monitoring morning departures, weekend nighttime activity and evening departure peaks. However, the limited Silhouette Score and moderate quarterly ARI show that the groups overlap and should not be treated as permanent categories.
+
+Recorded trips do not measure bicycle availability, unmet demand, redistribution operations or trip purposes. Missing return IDs, possible repeated transactions, uncertain historical station coverage and calendar-boundary effects also limit the interpretation of net arrivals. The results support exploratory monitoring priorities, not direct redistribution decisions.
 
 ## Troubleshooting
 
-| Symptom | Action |
-| --- | --- |
-| First cell spends time on dependency installation | Inspect the package-installation output and allow it to finish. Confirm that the intended kernel is selected. |
-| Download remains slow or a temporary ZIP does not grow | Interrupt the cell and use the manual download procedure above. |
-| Local ZIP fails its checksum | Obtain the exact `data-v1` Release asset and place it at the documented path. |
-| Notebook cannot find the project root or import `scr` | Open the repository root in VS Code and retain `notebook/` and `scr/` at their documented locations. |
-| A later step reports missing prepared tables | Run the preparation cells before the exploratory and feature-export cells. |
-| A full preparation runs again | Check whether the source, processing rules, module code, relevant versions or saved output checksums changed. |
-| Large data files appear in Source Control | Check the root `.gitignore` and whether those files were already tracked. |
-| An output directory appears empty on GitHub | Generate the data locally. The data-directory contents are excluded by the supplied ignore rules. |
+- **Missing dependencies:** check that the notebook uses the intended Python kernel and that the package versions are compatible with it.
+- **Cannot import `scr` or find files:** open the repository root and run the preceding preparation and feature cells first.
+- **Download or checksum failure:** use the exact Release ZIP and the manual procedure above.
+- **Undefined model variables or quarterly feature mismatch:** rerun the clustering cells in order and check station IDs, day types and feature ordering.
+- **Map not displayed or notebook trust warning:** open the saved HTML in a browser. If tiles fail, check the IGN layer and internet connection; the static coordinate plot can still be used.
 
-## Interpretation limits
+## Sources
 
-The records describe observed trips. They do not measure station stock, unmet demand, service interruptions or individual trip purposes. Minute precision, unresolved duplicate transaction identities, missing return IDs and incomplete historical station metadata remain relevant to interpretation.
-
-Observed-span exposure and the station inclusion thresholds are documented assumptions. Zero recorded counts can reflect low activity, station availability or incomplete observation. The source cannot distinguish these explanations. Local clock changes and the absence of pre-2019 departure records create additional timing and boundary limitations.
-
-The feature matrices describe when recorded departures occur. Their normalization separates temporal shape from absolute activity volume. Use the separately exported metadata when interpreting volume, location, coverage and directional differences.
+- [Project repository and dataset release](https://github.com/beckynick/Final-Project-Data-Science/releases/tag/data-v1)
+- [scikit-learn documentation](https://scikit-learn.org/stable/)
+- [Folium documentation](https://python-visualization.github.io/folium/)
+- Cartographic source: IGN – Géoplateforme, Plan IGN V2.
